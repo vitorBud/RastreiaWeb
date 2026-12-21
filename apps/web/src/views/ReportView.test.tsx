@@ -325,7 +325,7 @@ describe('ReportView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Todos os links/ }));
 
-    expect(screen.getByRole('heading', { name: 'Todos os links encontrados' }))
+    expect(screen.getByRole('heading', { name: 'Links do conteúdo principal' }))
       .toBeInTheDocument();
     expect(screen.getByText('Documentação')).toBeInTheDocument();
     expect(screen.getByText('Documentação antiga')).toBeInTheDocument();
@@ -346,7 +346,7 @@ describe('ReportView', () => {
 
     expect(screen.getByRole('button', { name: /Todos os links/ }))
       .toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { name: 'Todos os links encontrados' }))
+    expect(screen.getByRole('heading', { name: 'Links do conteúdo principal' }))
       .toBeInTheDocument();
   });
 });

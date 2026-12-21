@@ -1,5 +1,6 @@
 export {
   createDocumentInventory,
+  type DocumentDeadLink,
   type DocumentImage,
   type DocumentInventory,
   type DocumentLink,

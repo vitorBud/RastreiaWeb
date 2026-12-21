@@ -496,6 +496,33 @@ export async function auditPage(
         suggestion: 'Substitua o href por uma URL HTTP(S), um caminho relativo válido ou remova o elemento da navegação.',
         targetUrl: link.targetUrl,
       })),
+    ...(inventory.deadLinks ?? []).map((deadLink) => {
+      const label = deadLink.text ? `"${deadLink.text}"` : 'sem texto';
+
+      if (deadLink.reason === 'missing_anchor') {
+        return {
+          category: 'link' as const,
+          code: 'MISSING_ANCHOR_TARGET',
+          description: `O link ${label} aponta para "${deadLink.declaredHref}", mas nenhum elemento com esse id ou name existe no HTML da página.`,
+          element: deadLink.element,
+          pageUrl: pageResponse.finalUrl,
+          severity: 'moderate' as const,
+          suggestion: 'Crie o elemento de destino com o id correspondente ou corrija o fragmento do href. Se o destino é gerado por JavaScript, confirme manualmente.',
+        };
+      }
+
+      return {
+        category: 'link' as const,
+        code: 'LINK_WITHOUT_DESTINATION',
+        description: deadLink.reason === 'javascript'
+          ? `O link ${label} usa "${deadLink.declaredHref}" e não leva a nenhuma página sem JavaScript.`
+          : `O link ${label} possui href "${deadLink.declaredHref}" e não leva a nenhum destino.`,
+        element: deadLink.element,
+        pageUrl: pageResponse.finalUrl,
+        severity: 'minor' as const,
+        suggestion: 'Se o elemento abre menus ou executa ações, use <button type="button">. Se deve navegar, informe uma URL real no href. Verifique manualmente se ele responde ao clique.',
+      };
+    }),
   ];
 
   const linkResults = await mapWithConcurrency(linksToCheck, 4, (link) =>

@@ -152,4 +152,112 @@ describe('createDocumentInventory', () => {
       }),
     ]);
   });
+
+  it('analisa somente links do conteúdo principal e ignora navegação global e breadcrumbs', async () => {
+    const inventory = await createDocumentInventory(`
+      <!doctype html>
+      <html lang="pt-BR">
+        <body>
+          <header>
+            <a href="/">Página inicial</a>
+            <nav><a href="/ministerio">Ministério</a></nav>
+          </header>
+          <main id="main-content">
+            <nav aria-label="Breadcrumb">
+              <a href="/programas">Programas</a>
+            </nav>
+            <article>
+              <a href="/edital">Consultar edital</a>
+              <a href="https://dados.example.net/arquivo.csv">Baixar dados</a>
+            </article>
+          </main>
+          <footer><a href="/contato">Contato institucional</a></footer>
+        </body>
+      </html>
+    `, 'https://example.com/programas/paa/homologacao');
+
+    expect(inventory.links).toEqual([
+      expect.objectContaining({
+        declaredHref: '/edital',
+        targetUrl: 'https://example.com/edital',
+        text: 'Consultar edital',
+      }),
+      expect.objectContaining({
+        declaredHref: 'https://dados.example.net/arquivo.csv',
+        targetUrl: 'https://dados.example.net/arquivo.csv',
+        text: 'Baixar dados',
+      }),
+    ]);
+  });
+
+  it('usa o corpo como fallback e ainda exclui menus quando não existe conteúdo principal', async () => {
+    const inventory = await createDocumentInventory(`
+      <!doctype html>
+      <html lang="pt-BR">
+        <body>
+          <nav><a href="/menu">Menu global</a></nav>
+          <section><a href="/conteudo">Link do conteúdo</a></section>
+          <footer><a href="/rodape">Rodapé</a></footer>
+        </body>
+      </html>
+    `, 'https://example.com/pagina');
+
+    expect(inventory.links).toEqual([
+      expect.objectContaining({
+        declaredHref: '/conteudo',
+        targetUrl: 'https://example.com/conteudo',
+        text: 'Link do conteúdo',
+      }),
+    ]);
+  });
+
+  it('não descarta todos os links quando uma classe de breadcrumb está fora do conteúdo', async () => {
+    const inventory = await createDocumentInventory(`
+      <!doctype html>
+      <html lang="pt-BR">
+        <body class="has-breadcrumb">
+          <main>
+            <article>
+              <header><a href="/noticia">Título da notícia</a></header>
+              <a href="/leia-mais">Leia mais</a>
+            </article>
+          </main>
+        </body>
+      </html>
+    `, 'https://example.com/pagina');
+
+    expect(inventory.links.map((link) => link.declaredHref)).toEqual([
+      '/noticia',
+      '/leia-mais',
+    ]);
+  });
+
+  it('identifica links que não levam a nenhum destino', async () => {
+    const inventory = await createDocumentInventory(`
+      <!doctype html>
+      <html lang="pt-BR">
+        <body>
+          <main>
+            <h2 id="servicos">Serviços</h2>
+            <a href="#">Saiba mais</a>
+            <a href="">Vazio</a>
+            <a href="javascript:void(0)">Abrir</a>
+            <a href="#contato">Contato</a>
+            <a href="#servicos">Serviços</a>
+            <a href="#top">Topo</a>
+            <a href="#/rota">Rota SPA</a>
+            <a href="/real">Página real</a>
+          </main>
+        </body>
+      </html>
+    `, 'https://example.com/pagina');
+
+    expect(inventory.deadLinks).toEqual([
+      expect.objectContaining({ declaredHref: '#', reason: 'empty_href', text: 'Saiba mais' }),
+      expect.objectContaining({ declaredHref: '', reason: 'empty_href', text: 'Vazio' }),
+      expect.objectContaining({ declaredHref: 'javascript:void(0)', reason: 'javascript', text: 'Abrir' }),
+      expect.objectContaining({ declaredHref: '#contato', reason: 'missing_anchor', text: 'Contato' }),
+    ]);
+    expect(inventory.links.map((link) => link.declaredHref)).toEqual(['/real']);
+  });
 });

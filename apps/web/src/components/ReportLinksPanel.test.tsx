@@ -80,7 +80,7 @@ describe('ReportLinksPanel', () => {
     render(<ReportLinksPanel discoveredDestinations={7} links={links} />);
 
     const inventory = screen.getByRole('region', {
-      name: 'Todos os links encontrados',
+      name: 'Links do conteúdo principal',
     });
     const headings = within(inventory).getAllByRole('heading', { level: 3 });
 
@@ -130,7 +130,7 @@ describe('ReportLinksPanel', () => {
       target: { value: 'text' },
     });
     const inventory = screen.getByRole('region', {
-      name: 'Todos os links encontrados',
+      name: 'Links do conteúdo principal',
     });
     const orderedNames = within(inventory)
       .getAllByRole('heading', { level: 3 })

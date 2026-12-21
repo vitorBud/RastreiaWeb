@@ -286,6 +286,53 @@ describe('auditPage', () => {
     expect(requestUrl).toHaveBeenCalledTimes(3);
   });
 
+  it('reporta links sem destino e âncoras inexistentes sem requisições extras', async () => {
+    const requestUrl = vi.fn(async () => pageResponse);
+    const createInventory = vi.fn(async () => ({
+      deadLinks: [
+        {
+          declaredHref: '#',
+          element: '<a href="#">Saiba mais</a>',
+          reason: 'empty_href' as const,
+          text: 'Saiba mais',
+        },
+        {
+          declaredHref: '#contato',
+          element: '<a href="#contato">Contato</a>',
+          reason: 'missing_anchor' as const,
+          text: 'Contato',
+        },
+      ],
+      images: [],
+      links: [],
+      resources: [],
+      title: 'Exemplo',
+    }));
+
+    const report = await auditPage('https://example.com', {}, {
+      analyzeResponsive,
+      createInventory,
+      requestUrl,
+    });
+
+    expect(report.issues).toEqual([
+      expect.objectContaining({
+        category: 'link',
+        code: 'LINK_WITHOUT_DESTINATION',
+        element: '<a href="#">Saiba mais</a>',
+        severity: 'minor',
+      }),
+      expect.objectContaining({
+        category: 'link',
+        code: 'MISSING_ANCHOR_TARGET',
+        element: '<a href="#contato">Contato</a>',
+        severity: 'moderate',
+      }),
+    ]);
+    expect(report.issues.every((issue) => issue.targetUrl === undefined)).toBe(true);
+    expect(requestUrl).toHaveBeenCalledTimes(1);
+  });
+
   it('recusa uma resposta que não seja HTML', async () => {
     const requestUrl = vi.fn(async () => ({
       ...pageResponse,

@@ -40,7 +40,7 @@ export function SettingsView({ onSave, settings }: SettingsViewProps) {
             />
             <small>
               Máximo de destinos únicos que receberão uma verificação HTTP. Todos os
-              elementos de link encontrados continuam listados no relatório.
+              links encontrados no conteúdo principal continuam listados no relatório.
             </small>
           </label>
           <label>

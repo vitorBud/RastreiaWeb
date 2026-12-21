@@ -98,6 +98,22 @@ são verificados por padrão até 20 destinos HTTP(S) únicos e 20 recursos entr
 imagens, folhas de estilo e scripts. Links válidos acima do limite continuam no
 inventário como “não verificados”.
 
+Quando o documento possui `<main>`, `[role="main"]` ou um contêiner principal
+equivalente, o inventário de links fica limitado a essa região. Menus globais,
+breadcrumbs, cabeçalho e rodapé são excluídos. Se a página não declarar um
+conteúdo principal, o corpo é usado como fallback e regiões semânticas de
+navegação continuam fora do inventário. A auditoria não percorre páginas-pai nem
+executa um crawler: cada link exibido foi encontrado no HTML da URL informada.
+
+Links que parecem clicáveis mas não levam a nenhum destino também são
+sinalizados: `href=""`, `href="#"` e `href="javascript:..."` geram a ocorrência
+`LINK_WITHOUT_DESTINATION`, e fragmentos como `#contato` sem elemento com o
+`id` ou `name` correspondente geram `MISSING_ANCHOR_TARGET`. Como o JavaScript
+da página não é executado, essas ocorrências pedem confirmação manual: um
+`href="#"` pode estar ligado a um script que abre um menu. `#top` e rotas de SPA
+(`#/rota`, `#!`) não são sinalizados. Elementos `<button>` não são avaliados,
+porque seu comportamento depende de JavaScript.
+
 Links são consultados primeiro com `HEAD`. Qualquer resposta de erro é confirmada
 com um `GET` leve antes da classificação, reduzindo falsos positivos em servidores
 que não oferecem suporte adequado a `HEAD`. Respostas `401`, `403` e `429` são
@@ -186,7 +202,7 @@ se fosse uma captura real do produto.
 - Formulário para nova auditoria.
 - Relatório separado em Links, Responsividade, Acessibilidade e Recursos.
 - Resultado responsivo por viewport, com excesso em pixels e elemento responsável.
-- Inventário de links em ordem de aparição, com busca, filtro por resultado, ordenação, status HTTP, destino final e evidência HTML.
+- Inventário dos links do conteúdo principal em ordem de aparição, com busca, filtro por resultado, ordenação, status HTTP, destino final e evidência HTML.
 - Detalhamento de imagens sem `alt`, incluindo arquivo, domínio, página e elemento HTML.
 - Distinção entre problemas confirmados, destinos indisponíveis e verificações inconclusivas.
 - Exportação do relatório em JSON e impressão.

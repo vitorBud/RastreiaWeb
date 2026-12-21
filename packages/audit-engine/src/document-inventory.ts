@@ -22,7 +22,22 @@ export interface DocumentResource {
   targetUrl: string;
 }
 
+/**
+ * Link que parece clicável, mas não possui um destino navegável.
+ * - empty_href: href vazio ou somente "#".
+ * - javascript: href com "javascript:", que depende de script para funcionar.
+ * - missing_anchor: fragmento (#secao) sem elemento correspondente na página.
+ */
+export interface DocumentDeadLink {
+  declaredHref: string;
+  element: string;
+  reason: 'empty_href' | 'javascript' | 'missing_anchor';
+  text: string;
+}
+
 export interface DocumentInventory {
+  /** Opcional para manter compatibilidade com inventários criados em testes. */
+  deadLinks?: DocumentDeadLink[];
   images: DocumentImage[];
   links: DocumentLink[];
   resources: DocumentResource[];
@@ -146,13 +161,124 @@ export async function createDocumentInventory(
         }
       };
 
-      const links = Array.from(
-        document.querySelectorAll<HTMLAnchorElement | HTMLAreaElement>('a[href], area[href]'),
+      const contentRoot = [
+        'main',
+        '[role="main"]',
+        '#main-content',
+        '#content-core',
+        '.main-content',
+        '#content',
+      ]
+        .map((selector) => document.querySelector<HTMLElement>(selector))
+        .find((element): element is HTMLElement => element !== null) ?? null;
+      const linkRoot = contentRoot ?? document.body ?? document.documentElement;
+      const breadcrumbSelector = [
+        '[aria-label*="breadcrumb" i]',
+        '[id*="breadcrumb" i]',
+        '[class*="breadcrumb" i]',
+        '[id*="migalha" i]',
+        '[class*="migalha" i]',
+      ].join(', ');
+      // Percorre somente os ancestrais ABAIXO da raiz analisada. Usar
+      // element.closest() diretamente subiria até o <body>: uma classe como
+      // <body class="has-breadcrumb"> esconderia todos os links da página.
+      const ancestorsWithinRoot = (element: Element): Element[] => {
+        const ancestors: Element[] = [];
+        let current: Element | null = element;
+
+        while (current && current !== linkRoot) {
+          ancestors.push(current);
+          current = current.parentElement;
+        }
+
+        return ancestors;
+      };
+      const sectioningSelector = 'main, [role="main"], article, section, aside, nav';
+      const isOutsideContentScope = (element: Element) => {
+        const ancestors = ancestorsWithinRoot(element);
+
+        if (ancestors.some((ancestor) => ancestor.matches(breadcrumbSelector))) {
+          return true;
+        }
+
+        // Pela especificação HTML, <header>/<footer> só representam o cabeçalho
+        // e o rodapé do site quando não estão dentro de conteúdo seccionado.
+        // Assim preservamos links como o título de um <article><header>.
+        const pageLevelHeaderOrFooter = ancestors.some((ancestor, index) =>
+          ancestor.matches('header, footer') &&
+          !ancestors.slice(index + 1).some((outer) => outer.matches(sectioningSelector)) &&
+          !linkRoot.matches(sectioningSelector),
+        );
+
+        if (pageLevelHeaderOrFooter) {
+          return true;
+        }
+
+        return contentRoot === null &&
+          ancestors.some((ancestor) => ancestor.matches('nav, [role="navigation"], aside'));
+      };
+
+      const scopedLinkElements = Array.from(
+        linkRoot.querySelectorAll<HTMLAnchorElement | HTMLAreaElement>('a[href], area[href]'),
       )
         .filter((element) =>
           element.getAttribute('aria-disabled') !== 'true' &&
-          !element.hasAttribute('disabled'),
-        )
+          !element.hasAttribute('disabled') &&
+          !isOutsideContentScope(element),
+        );
+
+      const linkText = (element: Element) => (
+        element.textContent ||
+        element.getAttribute('aria-label') ||
+        element.getAttribute('alt') ||
+        element.getAttribute('title') ||
+        ''
+      ).trim().replace(/\s+/g, ' ').slice(0, 160);
+
+      const fragmentExists = (fragment: string) => {
+        let decoded = fragment;
+
+        try {
+          decoded = decodeURIComponent(fragment);
+        } catch {
+          decoded = fragment;
+        }
+
+        return document.getElementById(decoded) !== null ||
+          document.getElementsByName(decoded).length > 0;
+      };
+
+      const deadLinks = scopedLinkElements
+        .map((element) => {
+          const declaredHref = (element.getAttribute('href') ?? '').trim();
+          let reason: 'empty_href' | 'javascript' | 'missing_anchor' | null = null;
+
+          if (declaredHref === '' || declaredHref === '#') {
+            reason = 'empty_href';
+          } else if (/^javascript:/i.test(declaredHref)) {
+            reason = 'javascript';
+          } else if (declaredHref.startsWith('#')) {
+            const fragment = declaredHref.slice(1);
+            // "#top" é válido pela especificação; "#/rota" e "#!" são rotas de SPA.
+            const ignored = /^top$/i.test(fragment) || /^[/!]/.test(fragment);
+
+            if (!ignored && !fragmentExists(fragment)) {
+              reason = 'missing_anchor';
+            }
+          }
+
+          return reason
+            ? {
+                declaredHref,
+                element: htmlPreview(element),
+                reason,
+                text: linkText(element),
+              }
+            : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+
+      const links = scopedLinkElements
         .map((element) => {
           const target = toLinkTarget(element.getAttribute('href'));
 
@@ -160,13 +286,7 @@ export async function createDocumentInventory(
             ? {
                 ...target,
                 element: htmlPreview(element),
-                text: (
-                  element.textContent ||
-                  element.getAttribute('aria-label') ||
-                  element.getAttribute('alt') ||
-                  element.getAttribute('title') ||
-                  ''
-                ).trim().replace(/\s+/g, ' ').slice(0, 160),
+                text: linkText(element),
               }
             : null;
         })
@@ -205,6 +325,7 @@ export async function createDocumentInventory(
         } => item.targetUrl !== null);
 
       return {
+        deadLinks,
         images,
         links,
         resources,

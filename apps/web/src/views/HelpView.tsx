@@ -42,7 +42,10 @@ export function HelpView() {
           <li>Contraste, teclado, leitores de tela, semântica e compreensão do conteúdo ainda precisam de avaliação manual.</li>
           <li>Sites que bloqueiam requisições automatizadas podem retornar resultados inconclusivos.</li>
           <li>Respostas 401, 403 e 429 são inconclusivas e devem ser confirmadas manualmente.</li>
-          <li>Todos os links do HTML estático são listados, mas somente a quantidade configurada de destinos HTTP únicos recebe requisições.</li>
+          <li>Somente links do conteúdo principal são listados; menus globais, breadcrumbs, cabeçalho e rodapé ficam fora do inventário.</li>
+          <li>Quando a página não identifica seu conteúdo principal, o sistema usa o documento como fallback e ainda exclui regiões de navegação semânticas.</li>
+          <li>Somente a quantidade configurada de destinos HTTP únicos recebe requisições.</li>
+          <li>Links com href vazio, "#", "javascript:" ou âncora inexistente são sinalizados, mas podem funcionar por JavaScript e devem ser confirmados manualmente.</li>
           <li>Imagens em CSS, inseridas por JavaScript ou sem atributo src ainda ficam fora da verificação inicial.</li>
         </ul>
       </div>

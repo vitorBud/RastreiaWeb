@@ -180,7 +180,7 @@ export function ReportLinksPanel({
         <p>
           {discoveredDestinations > 0
             ? 'Este relatório foi criado antes do inventário completo. Execute uma nova auditoria para visualizar todos os links.'
-            : 'O HTML analisado não apresentou elementos de link que pudessem ser inventariados.'}
+            : 'O conteúdo principal analisado não apresentou links navegáveis.'}
         </p>
       </section>
     );
@@ -189,7 +189,7 @@ export function ReportLinksPanel({
   return (
     <section className="links-inventory" aria-labelledby="links-inventory-title">
       <div className="link-inventory-summary">
-        <article><small>Links navegáveis no HTML</small><strong>{reportableLinks.length}</strong><span>Inclui repetições</span></article>
+        <article><small>Links do conteúdo principal</small><strong>{reportableLinks.length}</strong><span>Inclui repetições</span></article>
         <article><small>Destinos HTTP únicos</small><strong>{uniqueDestinations}</strong><span>Sem contar fragmentos</span></article>
         <article><small>Destinos verificados</small><strong>{checkedDestinations}</strong><span>Com resultado de rede</span></article>
         <article className="not-checked-summary"><small>Elementos não verificados</small><strong>{notCheckedCount}</strong><span>Limite, protocolo ou URL inválida</span></article>
@@ -197,9 +197,9 @@ export function ReportLinksPanel({
 
       <div className="links-toolbar page-panel">
         <div>
-          <span className="card-eyebrow">Inventário da página</span>
-          <h2 id="links-inventory-title">Todos os links encontrados</h2>
-          <p>Somente destinos navegáveis. Placeholders, fragmentos locais e ações JavaScript são ignorados.</p>
+          <span className="card-eyebrow">Escopo da página específica</span>
+          <h2 id="links-inventory-title">Links do conteúdo principal</h2>
+          <p>Menus globais, breadcrumbs, cabeçalho, rodapé, placeholders, fragmentos locais e ações JavaScript são ignorados.</p>
         </div>
         <div className="links-controls">
           <label>
