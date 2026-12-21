@@ -50,7 +50,7 @@ describe('runPageAudit', () => {
       .toMatchObject({ pageTitle: 'Example Domain' });
     expect(fetchMock).toHaveBeenCalledWith('/api/audits', expect.objectContaining({
       body: JSON.stringify({
-        options: { maxLinks: 20, maxResources: 20 },
+        options: { maxResources: 20 },
         url: 'https://example.com',
       }),
     }));

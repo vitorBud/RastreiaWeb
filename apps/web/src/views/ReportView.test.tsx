@@ -208,8 +208,22 @@ describe('ReportView', () => {
     expect(screen.getByText(/Parte do CSS não pôde ser carregada/)).toBeInTheDocument();
   });
 
+  it('abre a categoria de links no painel de links com erro', () => {
+    render(<ReportView onNavigate={vi.fn()} report={report} />);
+
+    expect(screen.getByRole('button', { name: /Links com erro/ }))
+      .toHaveAttribute('aria-pressed', 'true');
+    const panel = screen.getByRole('region', { name: 'Links com erro' });
+    expect(within(panel).getByRole('heading', { name: 'Página ausente' }))
+      .toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Área restrita' }))
+      .toBeInTheDocument();
+    expect(within(panel).queryByText('Documentação antiga')).not.toBeInTheDocument();
+  });
+
   it('distingue problemas confirmados de verificações inconclusivas', () => {
     render(<ReportView onNavigate={vi.fn()} report={report} />);
+    fireEvent.click(screen.getByRole('button', { name: /Todas as ocorrências/ }));
 
     expect(screen.getByText('Link quebrado confirmado.')).toBeInTheDocument();
     expect(screen.getByText('Verificação inconclusiva.')).toBeInTheDocument();
@@ -301,6 +315,7 @@ describe('ReportView', () => {
 
   it('mantém links, responsividade e acessibilidade em áreas independentes', () => {
     render(<ReportView onNavigate={vi.fn()} report={report} />);
+    fireEvent.click(screen.getByRole('button', { name: /Todas as ocorrências/ }));
 
     expect(screen.getByText('Link quebrado confirmado.')).toBeInTheDocument();
     expect(screen.queryByText(

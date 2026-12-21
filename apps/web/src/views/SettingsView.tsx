@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { maxLinksCeiling } from '../storage/audit-storage';
 import type { AuditSettings } from '../types/audit';
 
 interface SettingsViewProps {
@@ -29,18 +30,34 @@ export function SettingsView({ onSave, settings }: SettingsViewProps) {
       <form onSubmit={handleSubmit}>
         <fieldset>
           <legend>Limites de rede</legend>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={draft.checkAllLinks}
+              onChange={(event) => setDraft({ ...draft, checkAllLinks: event.target.checked })}
+            />
+            <span>
+              <strong>Verificar todos os links da página</strong>
+              <small>
+                Cada destino único do conteúdo principal recebe uma verificação HTTP,
+                até o teto de segurança de {maxLinksCeiling} destinos. Páginas com muitos
+                links levam mais tempo.
+              </small>
+            </span>
+          </label>
           <label>
             Destinos HTTP únicos por auditoria
             <input
               type="number"
               min="1"
-              max="50"
+              max={maxLinksCeiling}
+              disabled={draft.checkAllLinks}
               value={draft.maxLinks}
               onChange={(event) => setDraft({ ...draft, maxLinks: Number(event.target.value) })}
             />
             <small>
-              Máximo de destinos únicos que receberão uma verificação HTTP. Todos os
-              links encontrados no conteúdo principal continuam listados no relatório.
+              Usado somente quando a verificação de todos os links está desativada.
+              Links acima do limite continuam listados como “não verificados”.
             </small>
           </label>
           <label>

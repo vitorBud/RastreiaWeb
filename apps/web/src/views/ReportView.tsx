@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BrokenLinksPanel, buildLinkErrors } from '../components/BrokenLinksPanel';
 import { Icon } from '../components/Icon';
 import { ReportLinksPanel } from '../components/ReportLinksPanel';
 import type {
@@ -8,6 +9,7 @@ import type {
   AuditReport,
   AuditSeverity,
   ReportFocus,
+  ReportSection,
 } from '../types/audit';
 
 interface ReportViewProps {
@@ -346,8 +348,10 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
   const [outcome, setOutcome] = useState<'all' | IssueOutcome>('all');
   const [query, setQuery] = useState(initialFocus.query ?? '');
   const [copiedUrl, setCopiedUrl] = useState('');
-  const [section, setSection] = useState<'issues' | 'links'>(
-    initialCategory === 'link' ? initialFocus.section ?? 'issues' : 'issues',
+  const [section, setSection] = useState<ReportSection>(
+    initialCategory === 'link'
+      ? initialFocus.section ?? (initialFocus.query ? 'issues' : 'errors')
+      : 'issues',
   );
   const [visibleIssueCount, setVisibleIssueCount] = useState(15);
   const [showFilters, setShowFilters] = useState(
@@ -380,13 +384,13 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
     setVisibleIssueCount(15);
   }, [category, outcome, query, severity]);
 
-  function changeSection(nextSection: 'issues' | 'links') {
+  function changeSection(nextSection: ReportSection) {
     setSection(nextSection);
   }
 
   function changeCategory(nextCategory: AuditCategory) {
     setCategory(nextCategory);
-    setSection('issues');
+    setSection(nextCategory === 'link' ? 'errors' : 'issues');
     setSeverity('all');
     setOutcome('all');
     setQuery('');
@@ -429,6 +433,7 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
   const inconclusiveCount = report.issues.filter(
     (issue) => issue.code === 'ACCESS_RESTRICTED',
   ).length;
+  const linkErrorCount = buildLinkErrors(report).length;
   const activeFilterCount = [
     severity !== 'all',
     outcome !== 'all',
@@ -479,7 +484,14 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
             <div><dt>Links navegáveis</dt><dd>{report.links.length} elementos</dd></div>
             <div><dt>Destinos verificados</dt><dd>{report.summary.linksChecked} de {report.summary.linksFound}</dd></div>
             <div><dt>Recursos verificados</dt><dd>{report.summary.resourcesChecked}</dd></div>
-            <div><dt>Limite aplicado</dt><dd>{report.limits.maxLinks} destinos · {report.limits.maxResources} recursos</dd></div>
+            <div>
+              <dt>Limite aplicado</dt>
+              <dd>
+                {report.summary.linksChecked >= report.summary.linksFound
+                  ? 'Todos os destinos'
+                  : `${report.limits.maxLinks} destinos`} · {report.limits.maxResources} recursos
+              </dd>
+            </div>
           </dl>
         </div>
       </details>
@@ -515,11 +527,20 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
       <nav className="report-sections page-panel" aria-label="Conteúdo do relatório">
         <button
           type="button"
+          className={section === 'errors' ? 'active' : ''}
+          aria-pressed={section === 'errors'}
+          onClick={() => changeSection('errors')}
+        >
+          <span>Links com erro</span>
+          <strong>{linkErrorCount}</strong>
+        </button>
+        <button
+          type="button"
           className={section === 'issues' ? 'active' : ''}
           aria-pressed={section === 'issues'}
           onClick={() => changeSection('issues')}
         >
-          <span>Problemas de links</span>
+          <span>Todas as ocorrências</span>
           <strong>{categoryIssues.length}</strong>
         </button>
         <button
@@ -538,7 +559,12 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
         className={`report-section-content report-section-${section}`}
         key={`${category}-${section}`}
       >
-      {section === 'issues' ? (
+      {section === 'errors' && category === 'link' ? (
+        <BrokenLinksPanel
+          onShowAllLinks={() => changeSection('links')}
+          report={report}
+        />
+      ) : section === 'issues' ? (
           <div className="issues-panel page-panel">
             <div className="issues-toolbar">
               <div>

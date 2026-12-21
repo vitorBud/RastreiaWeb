@@ -205,5 +205,20 @@ describe('POST /api/audits', () => {
       maxLinks: 10,
       maxResources: 8,
     });
+
+    const allLinksResponse = await request(auditApp)
+      .post('/api/audits')
+      .send({ options: { maxResources: 8 }, url: 'https://example.com' });
+
+    expect(allLinksResponse.status).toBe(200);
+    expect(auditPage).toHaveBeenLastCalledWith('https://example.com', {
+      maxResources: 8,
+    });
+
+    const aboveCeiling = await request(auditApp)
+      .post('/api/audits')
+      .send({ options: { maxLinks: 1_001, maxResources: 8 }, url: 'https://example.com' });
+
+    expect(aboveCeiling.status).toBe(400);
   });
 });

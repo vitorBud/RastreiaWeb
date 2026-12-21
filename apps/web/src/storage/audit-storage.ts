@@ -11,8 +11,12 @@ type StoredAuditReport = Omit<AuditReport, 'links' | 'summary'> & {
     Partial<Pick<AuditReport['summary'], NewSummaryField>>;
 };
 
+/** Mesmo teto de segurança usado pela API (MAX_LINKS_PER_PAGE). */
+export const maxLinksCeiling = 1_000;
+
 export const defaultSettings: AuditSettings = {
   autoOpenReport: true,
+  checkAllLinks: true,
   historyLimit: 10,
   maxLinks: 20,
   maxResources: 20,
@@ -225,11 +229,14 @@ export function loadAuditSettings(): AuditSettings {
       autoOpenReport: 'autoOpenReport' in parsed && typeof parsed.autoOpenReport === 'boolean'
         ? parsed.autoOpenReport
         : defaultSettings.autoOpenReport,
+      checkAllLinks: 'checkAllLinks' in parsed && typeof parsed.checkAllLinks === 'boolean'
+        ? parsed.checkAllLinks
+        : defaultSettings.checkAllLinks,
       historyLimit: 'historyLimit' in parsed && typeof parsed.historyLimit === 'number'
         ? Math.min(30, Math.max(1, parsed.historyLimit))
         : defaultSettings.historyLimit,
       maxLinks: 'maxLinks' in parsed && typeof parsed.maxLinks === 'number'
-        ? Math.min(50, Math.max(1, parsed.maxLinks))
+        ? Math.min(maxLinksCeiling, Math.max(1, parsed.maxLinks))
         : defaultSettings.maxLinks,
       maxResources: 'maxResources' in parsed && typeof parsed.maxResources === 'number'
         ? Math.min(50, Math.max(1, parsed.maxResources))

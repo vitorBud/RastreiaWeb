@@ -115,15 +115,19 @@ export interface AuditProgress {
 
 export interface AuditSettings {
   autoOpenReport: boolean;
+  /** Quando ativo, todos os links da página são verificados e maxLinks é ignorado. */
+  checkAllLinks: boolean;
   historyLimit: number;
   maxLinks: number;
   maxResources: number;
 }
 
+export type ReportSection = 'errors' | 'issues' | 'links';
+
 export interface ReportFocus {
   category?: AuditCategory;
   query?: string;
-  section?: 'issues' | 'links';
+  section?: ReportSection;
 }
 
 export type AppView =

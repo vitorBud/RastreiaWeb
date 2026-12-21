@@ -92,11 +92,15 @@ A auditoria acessa uma única página, revalida redirecionamentos e conecta ao I
 público aprovado para reduzir o risco de DNS rebinding. O HTML é interpretado
 com scripts da página e rede do navegador bloqueados. O inventário considera
 somente navegações HTTP(S) reais declaradas em `<a href>` ou `<area href>`.
-Âncoras da própria página, ações JavaScript, `mailto:`, `tel:`, placeholders de
-template e destinos equivalentes ao documento atual são ignorados. Nesta fase,
-são verificados por padrão até 20 destinos HTTP(S) únicos e 20 recursos entre
-imagens, folhas de estilo e scripts. Links válidos acima do limite continuam no
-inventário como “não verificados”.
+`mailto:`, `tel:`, placeholders de template e destinos equivalentes ao
+documento atual não recebem requisição HTTP; âncoras e ações JavaScript são
+avaliadas à parte, como descrito abaixo. Por padrão, **todos** os destinos
+HTTP(S) únicos da página são verificados, com até 8 requisições simultâneas e um
+teto de segurança de 1000 destinos por auditoria, que evita transformar um HTML
+gigante em uma varredura agressiva. Em Configurações é possível desativar a
+verificação completa e definir um limite menor; links acima do limite continuam
+no inventário como “não verificados”. Recursos (imagens, folhas de estilo e
+scripts) seguem limitados a 20 por padrão.
 
 Quando o documento possui `<main>`, `[role="main"]` ou um contêiner principal
 equivalente, o inventário de links fica limitado a essa região. Menus globais,

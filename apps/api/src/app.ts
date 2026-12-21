@@ -5,6 +5,7 @@ import type { AuditProgress, AuditReport } from '@rastreiaweb/shared';
 import { AuditNetworkError } from './audit/public-http-client.js';
 import {
   auditPage,
+  MAX_LINKS_PER_PAGE,
   PageAuditError,
   type PageAuditOptions,
 } from './audit/page-audit.js';
@@ -26,7 +27,8 @@ const urlRequestSchema = z.strictObject({
 
 const auditRequestSchema = z.strictObject({
   options: z.strictObject({
-    maxLinks: z.number().int().min(1).max(50),
+    // Omitido = verificar todos os links da página (até o teto de segurança).
+    maxLinks: z.number().int().min(1).max(MAX_LINKS_PER_PAGE).optional(),
     maxResources: z.number().int().min(1).max(50),
   }).optional(),
   url: z.string(),

@@ -35,7 +35,18 @@ export class PageAuditError extends Error {
   }
 }
 
+/**
+ * Teto de segurança: uma página real raramente passa de algumas centenas de
+ * destinos únicos. O teto impede que um HTML gigante transforme a auditoria em
+ * uma varredura agressiva contra terceiros (ver seção 10 do AGENTS.md).
+ */
+export const MAX_LINKS_PER_PAGE = 1_000;
+
+/** Verificações de link simultâneas. */
+const LINK_CONCURRENCY = 8;
+
 export interface PageAuditOptions {
+  /** Omitido = verificar todos os links da página, até MAX_LINKS_PER_PAGE. */
   maxLinks?: number;
   maxResources?: number;
   onProgress?: (progress: AuditProgress) => void;
@@ -249,22 +260,34 @@ async function checkTarget(
   }
 }
 
+/**
+ * Executa `worker` com no máximo `concurrency` tarefas ao mesmo tempo.
+ * Funciona como uma fila: assim que uma tarefa termina, a próxima começa.
+ * (A versão anterior processava lotes fixos, e um único link lento travava o
+ * lote inteiro — com centenas de links isso multiplicava o tempo total.)
+ * Os resultados mantêm a mesma ordem de `items`.
+ */
 async function mapWithConcurrency<T, R>(
   items: T[],
   concurrency: number,
   worker: (item: T) => Promise<R>,
   onItemComplete?: () => void,
 ): Promise<R[]> {
-  const results: R[] = [];
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
 
-  for (let index = 0; index < items.length; index += concurrency) {
-    const batch = items.slice(index, index + concurrency);
-    results.push(...await Promise.all(batch.map(async (item) => {
-      const result = await worker(item);
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      results[index] = await worker(items[index]!);
       onItemComplete?.();
-      return result;
-    })));
+    }
   }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, runWorker),
+  );
 
   return results;
 }
@@ -378,7 +401,7 @@ export async function auditPage(
   dependencies: PageAuditDependencies = {},
 ): Promise<AuditReport> {
   const startedAt = Date.now();
-  const maxLinks = options.maxLinks ?? 20;
+  const maxLinks = Math.min(options.maxLinks ?? MAX_LINKS_PER_PAGE, MAX_LINKS_PER_PAGE);
   const maxResources = options.maxResources ?? 20;
   const onProgress = options.onProgress;
   const requestUrl = dependencies.requestUrl ?? requestPublicUrl;
@@ -525,7 +548,7 @@ export async function auditPage(
     }),
   ];
 
-  const linkResults = await mapWithConcurrency(linksToCheck, 4, (link) =>
+  const linkResults = await mapWithConcurrency(linksToCheck, LINK_CONCURRENCY, (link) =>
     checkTarget(
       pageResponse.finalUrl,
       link.checkUrl,

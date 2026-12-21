@@ -105,7 +105,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Analisar página' }));
 
     expect(await screen.findByText('Example Domain')).toBeInTheDocument();
-    expect(screen.getByText('Link quebrado confirmado: o teste GET respondeu com HTTP 404.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Links com erro' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Link quebrado' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/audits', expect.objectContaining({
       method: 'POST',
     }));

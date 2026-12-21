@@ -251,7 +251,8 @@ export async function runPageAudit(
       },
       body: JSON.stringify({
         options: {
-          maxLinks: settings.maxLinks,
+          // Sem maxLinks, a API verifica todos os links da página.
+          ...(settings.checkAllLinks ? {} : { maxLinks: settings.maxLinks }),
           maxResources: settings.maxResources,
         },
         url,

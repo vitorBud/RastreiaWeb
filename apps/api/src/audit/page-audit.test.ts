@@ -333,6 +333,54 @@ describe('auditPage', () => {
     expect(requestUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('verifica todos os links da página quando nenhum limite é informado', async () => {
+    const requestUrl = vi.fn(async (url: string): Promise<PublicHttpResponse> => {
+      if (url === 'https://example.com') {
+        return pageResponse;
+      }
+
+      // Destinos com número par demoram mais: a ordem do resultado deve se manter.
+      const index = Number(url.split('/').pop());
+      await new Promise((resolve) => setTimeout(resolve, index % 2 === 0 ? 5 : 0));
+
+      return {
+        ...pageResponse,
+        body: undefined,
+        finalUrl: url,
+        statusCode: index === 37 ? 404 : 200,
+      };
+    });
+    const links = Array.from({ length: 45 }, (_, index) => ({
+      checkable: true,
+      checkUrl: `https://example.com/pagina/${index}`,
+      declaredHref: `/pagina/${index}`,
+      element: `<a href="/pagina/${index}">Página ${index}</a>`,
+      targetUrl: `https://example.com/pagina/${index}`,
+      text: `Página ${index}`,
+    }));
+    const createInventory = vi.fn(async () => ({
+      images: [],
+      links,
+      resources: [],
+      title: 'Muitos links',
+    }));
+
+    const report = await auditPage('https://example.com', {}, {
+      analyzeResponsive,
+      createInventory,
+      requestUrl,
+    });
+
+    expect(report.summary).toMatchObject({
+      brokenLinks: 1,
+      linksChecked: 45,
+      linksFound: 45,
+    });
+    expect(report.links.filter((link) => link.state === 'not_checked')).toEqual([]);
+    expect(report.links[37]).toMatchObject({ state: 'broken', statusCode: 404 });
+    expect(report.links[36]).toMatchObject({ state: 'ok', statusCode: 200 });
+  });
+
   it('recusa uma resposta que não seja HTML', async () => {
     const requestUrl = vi.fn(async () => ({
       ...pageResponse,

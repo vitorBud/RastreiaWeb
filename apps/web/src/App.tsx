@@ -5,6 +5,7 @@ import { AuditApiError, runPageAudit } from './services/audit-page';
 import {
   loadAuditHistory,
   loadAuditSettings,
+  maxLinksCeiling,
   saveAuditHistory,
   saveAuditSettings,
 } from './storage/audit-storage';
@@ -61,8 +62,9 @@ function normalizeSettings(settings: AuditSettings): AuditSettings {
 
   return {
     autoOpenReport: settings.autoOpenReport,
+    checkAllLinks: settings.checkAllLinks,
     historyLimit: clamp(settings.historyLimit, 1, 30, 10),
-    maxLinks: clamp(settings.maxLinks, 1, 50, 20),
+    maxLinks: clamp(settings.maxLinks, 1, maxLinksCeiling, 20),
     maxResources: clamp(settings.maxResources, 1, 50, 20),
   };
 }
