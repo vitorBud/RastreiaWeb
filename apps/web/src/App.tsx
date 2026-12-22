@@ -102,7 +102,11 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function handleAudit(url: string) {
+  /**
+   * `stayOnReport`: usado pelo botão "Reanalisar". Atualiza o relatório aberto
+   * sem trocar de tela, preservando a aba e os filtros que o usuário escolheu.
+   */
+  async function handleAudit(url: string, { stayOnReport = false } = {}) {
     setAuditError('');
     setIsAuditing(true);
     setAuditProgress({
@@ -124,6 +128,10 @@ export function App() {
       setHistory(nextHistory);
       saveAuditHistory(nextHistory);
 
+      if (stayOnReport) {
+        return;
+      }
+
       if (settings.autoOpenReport) {
         openReport();
       } else {
@@ -140,6 +148,20 @@ export function App() {
       setAuditProgress(null);
     }
   }
+
+  function reauditCurrentReport() {
+    if (currentReport && !isAuditing) {
+      void handleAudit(currentReport.finalUrl, { stayOnReport: true });
+    }
+  }
+
+  // Análise anterior da mesma página: base para mostrar o que foi corrigido.
+  const previousReport = currentReport
+    ? history.find((item) =>
+      item.finalUrl === currentReport.finalUrl &&
+      item.analyzedAt < currentReport.analyzedAt,
+    ) ?? null
+    : null;
 
   function selectReport(report: AuditReport) {
     setCurrentReport(report);
@@ -240,8 +262,13 @@ export function App() {
           {view === 'reports' && (
             <ReportView
               initialFocus={reportFocus}
+              isReauditing={isAuditing}
               key={reportNavigationId}
               onNavigate={navigate}
+              onReaudit={reauditCurrentReport}
+              previousReport={previousReport}
+              reauditError={auditError}
+              reauditProgress={auditProgress}
               report={currentReport}
             />
           )}

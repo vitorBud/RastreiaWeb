@@ -140,6 +140,32 @@ describe('App', () => {
       .toBeInTheDocument();
   });
 
+  it('reanalisa a página pelo relatório e mostra o que foi corrigido', async () => {
+    window.localStorage.setItem(
+      'rastreiaweb:audit-history',
+      JSON.stringify([report]),
+    );
+    const fixedReport = {
+      ...report,
+      analyzedAt: '2026-11-09T14:00:00.000Z',
+      issues: [],
+      links: [{ ...report.links[0], state: 'ok', statusCode: 200 }],
+      summary: { ...report.summary, brokenLinks: 0, totalIssues: 0 },
+    };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(fixedReport), { status: 200 }));
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir relatório mais recente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reanalisar página' }));
+
+    expect(await screen.findByText('✓ 1 corrigido(s)')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/audits', expect.objectContaining({
+      body: expect.stringContaining('"url":"https://example.com/"'),
+    }));
+    expect(screen.getByRole('heading', { name: 'Relatório' })).toBeInTheDocument();
+    expect(screen.getByText('Nenhum link com erro')).toBeInTheDocument();
+  });
+
   it('detalha imagens sem alt no dashboard e abre o relatório filtrado', () => {
     window.localStorage.setItem(
       'rastreiaweb:audit-history',

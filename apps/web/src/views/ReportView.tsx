@@ -6,6 +6,7 @@ import type {
   AppView,
   AuditCategory,
   AuditIssue,
+  AuditProgress,
   AuditReport,
   AuditSeverity,
   ReportFocus,
@@ -15,7 +16,28 @@ import type {
 interface ReportViewProps {
   initialFocus?: ReportFocus;
   onNavigate: (view: AppView) => void;
+  /** Executa de novo a auditoria da mesma URL, sem sair do relatório. */
+  onReaudit?: () => void;
+  previousReport?: AuditReport | null;
+  reauditError?: string;
+  reauditProgress?: AuditProgress | null;
+  isReauditing?: boolean;
   report: AuditReport | null;
+}
+
+function relativeTime(isoDate: string, now = Date.now()): string {
+  const minutes = Math.round((now - new Date(isoDate).getTime()) / 60_000);
+
+  if (minutes < 1) {
+    return 'agora mesmo';
+  }
+
+  if (minutes < 60) {
+    return `há ${minutes} min`;
+  }
+
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `há ${hours} h` : new Date(isoDate).toLocaleDateString('pt-BR');
 }
 
 type IssueOutcome =
@@ -341,7 +363,16 @@ function exportReport(report: AuditReport) {
   URL.revokeObjectURL(url);
 }
 
-export function ReportView({ initialFocus = {}, onNavigate, report }: ReportViewProps) {
+export function ReportView({
+  initialFocus = {},
+  isReauditing = false,
+  onNavigate,
+  onReaudit,
+  previousReport = null,
+  reauditError = '',
+  reauditProgress = null,
+  report,
+}: ReportViewProps) {
   const initialCategory = initialFocus.category ?? 'link';
   const [category, setCategory] = useState<AuditCategory>(initialCategory);
   const [severity, setSeverity] = useState<'all' | AuditSeverity>('all');
@@ -442,25 +473,73 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
 
   return (
     <section className="report-view">
-      <div className="report-hero page-panel">
+      <div className={`report-hero page-panel ${isReauditing ? 'is-reauditing' : ''}`}>
         <div className="report-identity">
           <span className={`report-state ${report.summary.totalIssues === 0 ? 'clean' : 'attention'}`}>
             {report.summary.totalIssues === 0 ? 'Nenhuma ocorrência automática' : 'Revisão recomendada'}
           </span>
           <h2>{report.pageTitle}</h2>
           <a href={report.finalUrl} target="_blank" rel="noreferrer">{report.finalUrl}</a>
-          <p>
-            {new Date(report.analyzedAt).toLocaleString('pt-BR')} · {report.durationMs} ms
+          <p title={new Date(report.analyzedAt).toLocaleString('pt-BR')}>
+            Analisado {relativeTime(report.analyzedAt)} · {report.durationMs} ms
           </p>
         </div>
         <div className="report-actions">
-          <button className="secondary-button" type="button" onClick={() => window.print()}>
-            Imprimir
-          </button>
-          <button className="primary-button" type="button" onClick={() => exportReport(report)}>
-            <Icon name="download" />Exportar JSON
-          </button>
+          {onReaudit && (
+            <button
+              className="primary-button reaudit-button"
+              type="button"
+              disabled={isReauditing}
+              onClick={onReaudit}
+              title="Analisa novamente a mesma URL com as configurações atuais"
+            >
+              <Icon name="history" />
+              {isReauditing ? 'Reanalisando…' : 'Reanalisar página'}
+            </button>
+          )}
+          <a
+            className="secondary-button"
+            href={report.finalUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Abrir página
+          </a>
+          <details className="report-more-actions">
+            <summary className="secondary-button" aria-label="Mais ações">•••</summary>
+            <div>
+              <button type="button" onClick={() => window.print()}>Imprimir</button>
+              <button type="button" onClick={() => exportReport(report)}>
+                <Icon name="download" />Exportar JSON
+              </button>
+            </div>
+          </details>
         </div>
+
+        {isReauditing && reauditProgress && (
+          <div
+            className="audit-live-progress report-reaudit-progress"
+            role="progressbar"
+            aria-label="Progresso da nova análise"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={reauditProgress.percent}
+          >
+            <div className="audit-live-progress-heading" aria-live="polite">
+              <span>{reauditProgress.message}</span>
+              <strong>{reauditProgress.percent}%</strong>
+            </div>
+            <div className="audit-live-progress-track" aria-hidden="true">
+              <span style={{ width: `${reauditProgress.percent}%` }} />
+            </div>
+          </div>
+        )}
+
+        {reauditError && !isReauditing && (
+          <p className="status-message error report-reaudit-error" role="alert">
+            {reauditError}
+          </p>
+        )}
       </div>
 
       <details className="report-overview-disclosure page-panel">
@@ -562,6 +641,7 @@ export function ReportView({ initialFocus = {}, onNavigate, report }: ReportView
       {section === 'errors' && category === 'link' ? (
         <BrokenLinksPanel
           onShowAllLinks={() => changeSection('links')}
+          previousReport={previousReport}
           report={report}
         />
       ) : section === 'issues' ? (

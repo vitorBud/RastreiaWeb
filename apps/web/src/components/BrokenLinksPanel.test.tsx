@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { AuditLinkResult, AuditReport } from '../types/audit';
-import { BrokenLinksPanel, buildLinkErrors } from './BrokenLinksPanel';
+import { BrokenLinksPanel, buildLinkErrors, compareLinkErrors } from './BrokenLinksPanel';
 
 function link(overrides: Partial<AuditLinkResult>): AuditLinkResult {
   return {
@@ -139,6 +139,57 @@ describe('BrokenLinksPanel', () => {
 
     expect(screen.queryByRole('region', { name: /Quebrados/ })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Saiba mais' })).toBeInTheDocument();
+  });
+
+  it('compara com a análise anterior e destaca corrigidos e novos', () => {
+    const previousReport: AuditReport = {
+      ...baseReport,
+      analyzedAt: '2026-12-21T11:00:00.000Z',
+      issues: [],
+      links: [
+        link({
+          declaredHref: '/antiga',
+          position: 1,
+          state: 'unavailable',
+          statusCode: 500,
+          targetUrl: 'https://example.com/antiga',
+          text: 'Edital antigo',
+        }),
+        link({
+          declaredHref: '/consertada',
+          position: 2,
+          state: 'broken',
+          statusCode: 404,
+          targetUrl: 'https://example.com/consertada',
+          text: 'Resultado final',
+        }),
+      ],
+    };
+
+    const comparison = compareLinkErrors(
+      buildLinkErrors(baseReport),
+      buildLinkErrors(previousReport),
+    );
+    // /antiga mudou de 500 para 404, mas continua sendo o mesmo problema.
+    expect(comparison.persisting).toBe(1);
+    expect(comparison.fixed.map((item) => item.text)).toEqual(['Resultado final']);
+    expect(comparison.newKeys.size).toBe(3);
+
+    render(
+      <BrokenLinksPanel
+        onShowAllLinks={vi.fn()}
+        previousReport={previousReport}
+        report={baseReport}
+      />,
+    );
+
+    expect(screen.getByText('✓ 1 corrigido(s)')).toBeInTheDocument();
+    expect(screen.getByText('3 novo(s)')).toBeInTheDocument();
+    expect(screen.getByText('Resultado final')).toBeInTheDocument();
+    const persisting = screen.getByRole('heading', { name: 'Edital antigo' });
+    expect(within(persisting).queryByText('Novo')).not.toBeInTheDocument();
+    const newItem = screen.getByRole('heading', { name: /Portal parceiro/ });
+    expect(within(newItem).getByText('Novo')).toBeInTheDocument();
   });
 
   it('mostra um estado limpo quando não há erros', () => {

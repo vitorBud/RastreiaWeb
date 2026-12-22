@@ -263,13 +263,60 @@ export function buildLinkErrors(report: AuditReport): LinkErrorItem[] {
   );
 }
 
+/**
+ * Identidade usada para comparar duas análises. Para links HTTP é o destino,
+ * sem o grupo: um link que passou de 404 para 500 continua sendo o mesmo erro.
+ */
+function errorIdentity(item: LinkErrorItem): string {
+  return item.group === 'no_destination'
+    ? item.key
+    : item.key.slice(item.group.length + 1);
+}
+
+export interface LinkErrorComparison {
+  fixed: LinkErrorItem[];
+  newKeys: Set<string>;
+  persisting: number;
+}
+
+/** Compara os erros atuais com os da análise anterior da mesma página. */
+export function compareLinkErrors(
+  current: LinkErrorItem[],
+  previous: LinkErrorItem[],
+): LinkErrorComparison {
+  const currentIds = new Set(current.map(errorIdentity));
+  const previousIds = new Set(previous.map(errorIdentity));
+
+  return {
+    fixed: previous.filter((item) => !currentIds.has(errorIdentity(item))),
+    newKeys: new Set(
+      current
+        .filter((item) => !previousIds.has(errorIdentity(item)))
+        .map((item) => item.key),
+    ),
+    persisting: current.filter((item) => previousIds.has(errorIdentity(item))).length,
+  };
+}
+
 interface BrokenLinksPanelProps {
   onShowAllLinks: () => void;
+  /** Análise anterior da mesma URL, usada para mostrar o que foi corrigido. */
+  previousReport?: AuditReport | null;
   report: AuditReport;
 }
 
-export function BrokenLinksPanel({ onShowAllLinks, report }: BrokenLinksPanelProps) {
+export function BrokenLinksPanel({
+  onShowAllLinks,
+  previousReport = null,
+  report,
+}: BrokenLinksPanelProps) {
   const errors = useMemo(() => buildLinkErrors(report), [report]);
+  const comparison = useMemo(
+    () => previousReport
+      ? compareLinkErrors(errors, buildLinkErrors(previousReport))
+      : null,
+    [errors, previousReport],
+  );
   const [activeGroup, setActiveGroup] = useState<'all' | LinkErrorGroup>('all');
   const [copied, setCopied] = useState('');
   const counts = groupOrder.reduce((result, group) => ({
@@ -315,6 +362,41 @@ export function BrokenLinksPanel({ onShowAllLinks, report }: BrokenLinksPanelPro
           {notChecked} link(s) ficaram fora da verificação por causa do limite de destinos.
           Ative “Verificar todos os links da página” em Configurações e execute a auditoria novamente.
         </p>
+      )}
+
+      {comparison && previousReport && (
+        <div className="broken-links-comparison" role="status">
+          <span>
+            Comparado com a análise de{' '}
+            {new Date(previousReport.analyzedAt).toLocaleString('pt-BR', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })}
+          </span>
+          <strong className="fixed">✓ {comparison.fixed.length} corrigido(s)</strong>
+          <strong className="new">{comparison.newKeys.size} novo(s)</strong>
+          <strong className="persisting">{comparison.persisting} persiste(m)</strong>
+        </div>
+      )}
+
+      {comparison && comparison.fixed.length > 0 && (
+        <details className="broken-links-fixed" open>
+          <summary>
+            Corrigidos desde a última análise <span>{comparison.fixed.length}</span>
+          </summary>
+          <ul>
+            {comparison.fixed.map((item) => (
+              <li key={item.key}>
+                <span aria-hidden="true">✓</span>
+                <div>
+                  <strong>{item.text || 'Link sem texto visível'}</strong>
+                  <code>{item.openUrl ?? (item.href || '(href vazio)')}</code>
+                </div>
+                <small>antes: {item.badge}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {errors.length === 0 ? (
@@ -372,7 +454,12 @@ export function BrokenLinksPanel({ onShowAllLinks, report }: BrokenLinksPanelPro
                     </span>
 
                     <div className="broken-link-main">
-                      <h4>{item.text || 'Link sem texto visível'}</h4>
+                      <h4>
+                        {item.text || 'Link sem texto visível'}
+                        {comparison?.newKeys.has(item.key) && (
+                          <span className="broken-link-new">Novo</span>
+                        )}
+                      </h4>
                       <code className="broken-link-href">{item.openUrl ?? (item.href || '(href vazio)')}</code>
                       {item.detail && <p className="broken-link-detail">{item.detail}</p>}
                       <p className="broken-link-meta">

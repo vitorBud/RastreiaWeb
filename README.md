@@ -204,6 +204,8 @@ se fosse uma captura real do produto.
 - Visão geral com resumo da última auditoria e lista completa das imagens sem `alt`.
 - Gráfico das últimas oito auditorias, dividido por categoria e com acesso ao relatório.
 - Formulário para nova auditoria.
+- Botão "Reanalisar página" no relatório: verifica de novo a mesma URL sem colar o endereço, mantendo a aba e os filtros abertos.
+- Comparação com a análise anterior da mesma página: links corrigidos, novos e que persistem.
 - Relatório separado em Links, Responsividade, Acessibilidade e Recursos.
 - Resultado responsivo por viewport, com excesso em pixels e elemento responsável.
 - Inventário dos links do conteúdo principal em ordem de aparição, com busca, filtro por resultado, ordenação, status HTTP, destino final e evidência HTML.

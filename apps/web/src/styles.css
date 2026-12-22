@@ -3105,3 +3105,164 @@ button.next-arrow {
   .broken-links-filters, .broken-link-actions, .broken-links-header button { display: none; }
   .broken-link-row { color: #111; border-color: #ccc; background: #fff; }
 }
+
+/* Fluxo "corrigir e reanalisar": barra do relatório fixa no topo da rolagem.
+   overflow: clip mantém o recorte das bordas sem criar um contêiner de rolagem
+   (overflow: hidden impediria o position: sticky de funcionar). */
+.app-shell { overflow: clip; }
+
+.report-hero {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 6;
+  align-items: center;
+  gap: 0.6rem 1.5rem;
+  padding: 1rem 1.25rem;
+  backdrop-filter: blur(10px);
+}
+
+.report-hero .report-identity h2 {
+  margin: 0.4rem 0 0.15rem;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+}
+
+.report-hero .report-identity > p { margin-top: 0.3rem; }
+
+.report-actions { align-items: center; }
+.report-actions .secondary-button { text-decoration: none; }
+
+.reaudit-button .icon { width: 1rem; height: 1rem; }
+.report-hero.is-reauditing .reaudit-button .icon { animation: reaudit-spin 1.1s linear infinite; }
+
+@keyframes reaudit-spin { to { transform: rotate(-360deg); } }
+
+.report-more-actions { position: relative; }
+.report-more-actions summary { list-style: none; letter-spacing: 0.1em; }
+.report-more-actions summary::-webkit-details-marker { display: none; }
+
+.report-more-actions > div {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 8;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface-deep);
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.35);
+}
+
+.report-more-actions > div button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #f0f3f7;
+  background: transparent;
+  font-size: 0.7rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-more-actions > div button:hover { background: rgba(255, 255, 255, 0.07); }
+.report-more-actions .icon { width: 0.9rem; height: 0.9rem; }
+
+.report-reaudit-progress,
+.report-reaudit-error { grid-column: 1 / -1; }
+
+.report-reaudit-error.status-message { position: static; max-width: none; }
+
+.broken-links-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.65rem;
+  background: rgba(25, 35, 46, 0.9);
+  font-size: 0.7rem;
+}
+
+.broken-links-comparison > span { color: var(--quiet); margin-right: auto; }
+.broken-links-comparison strong { padding: 0.2rem 0.55rem; border-radius: 99px; font-size: 0.66rem; }
+.broken-links-comparison .fixed { color: #a7ebcc; background: rgba(87, 201, 148, 0.14); }
+.broken-links-comparison .new { color: #ffc3a1; background: rgba(255, 135, 72, 0.14); }
+.broken-links-comparison .persisting { color: var(--muted); background: rgba(255, 255, 255, 0.07); }
+
+.broken-links-fixed {
+  border: 1px solid rgba(128, 221, 178, 0.22);
+  border-radius: 0.75rem;
+  background: rgba(28, 57, 45, 0.55);
+}
+
+.broken-links-fixed summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--success);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.broken-links-fixed summary span {
+  padding: 0.1rem 0.45rem;
+  border-radius: 99px;
+  color: #10251b;
+  background: var(--success);
+  font-size: 0.6rem;
+}
+
+.broken-links-fixed ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0 0.9rem 0.9rem;
+  list-style: none;
+}
+
+.broken-links-fixed li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.55rem;
+  background: rgba(20, 40, 31, 0.7);
+}
+
+.broken-links-fixed li > span { color: var(--success); font-weight: 800; }
+.broken-links-fixed li strong { display: block; font-size: 0.74rem; text-decoration: line-through; text-decoration-color: rgba(128, 221, 178, 0.5); }
+.broken-links-fixed li code { display: block; color: var(--quiet); font-size: 0.62rem; overflow-wrap: anywhere; }
+.broken-links-fixed li small { color: var(--quiet); font-size: 0.6rem; }
+
+.broken-link-new {
+  margin-left: 0.5rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 99px;
+  color: #ffc3a1;
+  background: rgba(255, 135, 72, 0.16);
+  font-size: 0.58rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+@media (max-width: 640px) {
+  .report-hero { position: static; }
+  .report-more-actions > div { left: 0; right: auto; }
+}
+
+@media print {
+  .report-hero { position: static; backdrop-filter: none; }
+  .report-more-actions, .reaudit-button, .report-reaudit-progress { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-hero.is-reauditing .reaudit-button .icon { animation: none; }
+}
