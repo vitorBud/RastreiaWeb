@@ -10,7 +10,7 @@ export type AuditLinkState =
   | 'unavailable'
   | 'unreachable';
 
-export type AuditLinkCheckReason = 'invalid_url' | 'limit' | 'unsupported_protocol';
+export type AuditLinkCheckReason = 'invalid_url' | 'limit' | 'reused' | 'unsupported_protocol';
 
 export interface AuditLinkResult {
   checkReason?: AuditLinkCheckReason;
@@ -93,6 +93,14 @@ export interface AuditReport {
     maxResources: number;
   };
   pageTitle: string;
+  /**
+   * Presente quando o relatório veio de uma reverificação rápida dos links.
+   * Responsividade e recursos foram copiados da análise completa indicada.
+   */
+  recheck?: {
+    baseAnalyzedAt: string;
+    mode: 'link-errors';
+  };
   responsive?: ResponsiveAuditResult;
   summary: AuditSummary;
 }

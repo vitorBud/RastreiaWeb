@@ -3266,3 +3266,21 @@ button.next-arrow {
 @media (prefers-reduced-motion: reduce) {
   .report-hero.is-reauditing .reaudit-button .icon { animation: none; }
 }
+
+.quick-recheck-button span {
+  padding: 0.1rem 0.45rem;
+  border-radius: 99px;
+  color: #171427;
+  background: #ff985f;
+  font-size: 0.6rem;
+}
+
+.report-identity > p.report-recheck-note {
+  margin-top: 0.35rem;
+  color: #ffd398;
+  font-size: 0.66rem;
+}
+
+@media print {
+  .quick-recheck-button { display: none; }
+}

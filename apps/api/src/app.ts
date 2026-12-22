@@ -30,6 +30,8 @@ const auditRequestSchema = z.strictObject({
     // Omitido = verificar todos os links da página (até o teto de segurança).
     maxLinks: z.number().int().min(1).max(MAX_LINKS_PER_PAGE).optional(),
     maxResources: z.number().int().min(1).max(50),
+    quick: z.boolean().optional(),
+    reuseUrls: z.array(z.string().max(2048)).max(MAX_LINKS_PER_PAGE).optional(),
   }).optional(),
   url: z.string(),
 });
@@ -69,7 +71,8 @@ export function createApp(
 
   app.disable('x-powered-by');
   app.use(cors({ origin: 'http://localhost:5173' }));
-  app.use(express.json({ limit: '16kb' }));
+  // A reverificação rápida envia a lista de destinos já aprovados (até 1000 URLs).
+  app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_request, response) => {
     response.status(200).json({

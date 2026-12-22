@@ -381,6 +381,54 @@ describe('auditPage', () => {
     expect(report.links[36]).toMatchObject({ state: 'ok', statusCode: 200 });
   });
 
+  it('na reverificação rápida só verifica links novos ou com erro', async () => {
+    const requestUrl = vi.fn(async (url: string): Promise<PublicHttpResponse> => (
+      url === 'https://example.com'
+        ? { ...pageResponse, body: '<html><link rel="stylesheet" href="/a.css"></html>' }
+        : { ...pageResponse, body: undefined, finalUrl: url }
+    ));
+    const createInventory = vi.fn(async () => ({
+      images: [{ alt: 'Logo', element: '<img src="/logo.png" alt="Logo">', targetUrl: 'https://example.com/logo.png' }],
+      links: ['ok', 'corrigido', 'novo'].map((name) => ({
+        checkable: true,
+        checkUrl: `https://example.com/${name}`,
+        declaredHref: `/${name}`,
+        element: `<a href="/${name}">${name}</a>`,
+        targetUrl: `https://example.com/${name}`,
+        text: name,
+      })),
+      resources: [{ element: '<link rel="stylesheet" href="/a.css">', kind: 'stylesheet' as const, targetUrl: 'https://example.com/a.css' }],
+      title: 'Exemplo',
+    }));
+    const analyzeResponsiveSpy = vi.fn(async (): Promise<ResponsiveAuditResult> => ({
+      message: 'Não deveria ser chamado.',
+      status: 'completed',
+      viewports: [],
+    }));
+
+    const report = await auditPage('https://example.com', {
+      quick: true,
+      reuseUrls: ['https://example.com/ok'],
+    }, {
+      analyzeResponsive: analyzeResponsiveSpy,
+      createInventory,
+      requestUrl,
+    });
+
+    expect(requestUrl.mock.calls.map(([url]) => url)).toEqual([
+      'https://example.com',
+      'https://example.com/corrigido',
+      'https://example.com/novo',
+    ]);
+    expect(analyzeResponsiveSpy).not.toHaveBeenCalled();
+    expect(report.responsive?.status).toBe('unavailable');
+    expect(report.links.map((link) => [link.text, link.state, link.checkReason])).toEqual([
+      ['ok', 'not_checked', 'reused'],
+      ['corrigido', 'ok', undefined],
+      ['novo', 'ok', undefined],
+    ]);
+  });
+
   it('recusa uma resposta que não seja HTML', async () => {
     const requestUrl = vi.fn(async () => ({
       ...pageResponse,

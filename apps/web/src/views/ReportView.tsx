@@ -16,6 +16,8 @@ import type {
 interface ReportViewProps {
   initialFocus?: ReportFocus;
   onNavigate: (view: AppView) => void;
+  /** Reverifica só os links com erro (e os novos), reaproveitando o resto. */
+  onQuickRecheck?: () => void;
   /** Executa de novo a auditoria da mesma URL, sem sair do relatório. */
   onReaudit?: () => void;
   previousReport?: AuditReport | null;
@@ -367,6 +369,7 @@ export function ReportView({
   initialFocus = {},
   isReauditing = false,
   onNavigate,
+  onQuickRecheck,
   onReaudit,
   previousReport = null,
   reauditError = '',
@@ -483,8 +486,28 @@ export function ReportView({
           <p title={new Date(report.analyzedAt).toLocaleString('pt-BR')}>
             Analisado {relativeTime(report.analyzedAt)} · {report.durationMs} ms
           </p>
+          {report.recheck && (
+            <p className="report-recheck-note">
+              Reverificação rápida dos links. Responsividade e recursos vêm da análise completa de{' '}
+              {new Date(report.recheck.baseAnalyzedAt).toLocaleString('pt-BR', {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              })}.
+            </p>
+          )}
         </div>
         <div className="report-actions">
+          {onQuickRecheck && linkErrorCount > 0 && (
+            <button
+              className="secondary-button quick-recheck-button"
+              type="button"
+              disabled={isReauditing}
+              onClick={onQuickRecheck}
+              title="Relê o HTML e verifica só os links com erro e os links novos"
+            >
+              Reverificar erros <span>{linkErrorCount}</span>
+            </button>
+          )}
           {onReaudit && (
             <button
               className="primary-button reaudit-button"

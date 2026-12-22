@@ -50,6 +50,17 @@ export interface PageAuditOptions {
   maxLinks?: number;
   maxResources?: number;
   onProgress?: (progress: AuditProgress) => void;
+  /**
+   * Reverificação rápida: baixa e relê o HTML, mas pula recursos e
+   * responsividade. Usada para conferir correções de links.
+   */
+  quick?: boolean;
+  /**
+   * Destinos (checkUrl) que já responderam bem na análise anterior. Eles não
+   * recebem nova requisição e voltam com checkReason "reused"; o front-end
+   * reaproveita o resultado anterior. Destinos novos na página são verificados.
+   */
+  reuseUrls?: string[];
 }
 
 interface PageAuditDependencies {
@@ -462,12 +473,17 @@ export async function auditPage(
       link.checkable && typeof link.checkUrl === 'string',
   );
   const uniqueCheckableLinks = uniqueByCheckUrl(checkableLinks);
-  const linksToCheck = uniqueCheckableLinks.slice(0, maxLinks);
-  const resources = [
-    ...uniqueByTarget(inventory.images)
-      .map((image) => ({ ...image, kind: 'image' as const })),
-    ...inventory.resources,
-  ].slice(0, maxResources);
+  const reusedUrls = new Set(options.reuseUrls ?? []);
+  const linksToCheck = uniqueCheckableLinks
+    .filter((link) => !reusedUrls.has(link.checkUrl))
+    .slice(0, maxLinks);
+  const resources = options.quick
+    ? []
+    : [
+        ...uniqueByTarget(inventory.images)
+          .map((image) => ({ ...image, kind: 'image' as const })),
+        ...inventory.resources,
+      ].slice(0, maxResources);
   const totalChecks = linksToCheck.length + resources.length;
   let completedChecks = 0;
   const reportCheckProgress = () => {
@@ -569,47 +585,57 @@ export async function auditPage(
     reportCheckProgress,
   );
 
-  onProgress?.({
-    completed: 0,
-    message: 'Preparando o layout para desktop, tablet e celular…',
-    percent: 89,
-    phase: 'responsive',
-    total: 3,
-  });
-
-  let responsive: ResponsiveAuditResult;
-
-  try {
-    const stylesheetResult = await loadResponsiveStylesheets(
-      inventory,
-      maxResources,
-      requestUrl,
-    );
-    responsive = await analyzeResponsive(
-      pageResponse.body,
-      pageResponse.finalUrl,
-      stylesheetResult.stylesheets,
-      (completed, total) => {
-        onProgress?.({
-          completed,
-          message: `Medindo responsividade (${completed} de ${total} resoluções)…`,
-          percent: 89 + Math.round((completed / total) * 5),
-          phase: 'responsive',
-          total,
-        });
-      },
-    );
-    responsive.styleCoverage = {
-      discovered: stylesheetResult.discovered,
-      loaded: stylesheetResult.loaded,
-    };
-  } catch {
-    responsive = {
-      message: 'Não foi possível iniciar o navegador isolado para medir a responsividade.',
-      status: 'unavailable',
-      viewports: [],
-    };
+  if (!options.quick) {
+    onProgress?.({
+      completed: 0,
+      message: 'Preparando o layout para desktop, tablet e celular…',
+      percent: 89,
+      phase: 'responsive',
+      total: 3,
+    });
   }
+
+  const measureResponsive = async (): Promise<ResponsiveAuditResult> => {
+    try {
+      const stylesheetResult = await loadResponsiveStylesheets(
+        inventory,
+        maxResources,
+        requestUrl,
+      );
+      const result: ResponsiveAuditResult = await analyzeResponsive(
+        pageResponse.body!,
+        pageResponse.finalUrl,
+        stylesheetResult.stylesheets,
+        (completed, total) => {
+          onProgress?.({
+            completed,
+            message: `Medindo responsividade (${completed} de ${total} resoluções)…`,
+            percent: 89 + Math.round((completed / total) * 5),
+            phase: 'responsive',
+            total,
+          });
+        },
+      );
+      result.styleCoverage = {
+        discovered: stylesheetResult.discovered,
+        loaded: stylesheetResult.loaded,
+      };
+      return result;
+    } catch {
+      return {
+        message: 'Não foi possível iniciar o navegador isolado para medir a responsividade.',
+        status: 'unavailable',
+        viewports: [],
+      };
+    }
+  };
+  const responsive: ResponsiveAuditResult = options.quick
+    ? {
+        message: 'Responsividade não reanalisada na reverificação rápida de links.',
+        status: 'unavailable',
+        viewports: [],
+      }
+    : await measureResponsive();
 
   issues.push(
     ...linkResults.flatMap((result) => result.issues),
@@ -667,9 +693,11 @@ export async function auditPage(
     return {
       checkReason: result
         ? undefined
-        : link.checkable && link.checkUrl
-          ? 'limit'
-          : link.uncheckableReason ?? 'unsupported_protocol',
+        : link.checkUrl && reusedUrls.has(link.checkUrl)
+          ? 'reused'
+          : link.checkable && link.checkUrl
+            ? 'limit'
+            : link.uncheckableReason ?? 'unsupported_protocol',
       declaredHref: link.declaredHref,
       element: link.element,
       finalUrl: result?.finalUrl,

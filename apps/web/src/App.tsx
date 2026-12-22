@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from './components/Icon';
 import { Sidebar } from './components/Sidebar';
 import { AuditApiError, runPageAudit } from './services/audit-page';
+import { mergeQuickRecheck, reusableLinkUrls } from './services/quick-recheck';
 import {
   loadAuditHistory,
   loadAuditSettings,
@@ -106,7 +107,13 @@ export function App() {
    * `stayOnReport`: usado pelo botão "Reanalisar". Atualiza o relatório aberto
    * sem trocar de tela, preservando a aba e os filtros que o usuário escolheu.
    */
-  async function handleAudit(url: string, { stayOnReport = false } = {}) {
+  async function handleAudit(
+    url: string,
+    {
+      quickFrom,
+      stayOnReport = false,
+    }: { quickFrom?: AuditReport; stayOnReport?: boolean } = {},
+  ) {
     setAuditError('');
     setIsAuditing(true);
     setAuditProgress({
@@ -118,7 +125,14 @@ export function App() {
     });
 
     try {
-      const report = await runPageAudit(url, settings, setAuditProgress);
+      const report = quickFrom
+        ? mergeQuickRecheck(
+          quickFrom,
+          await runPageAudit(url, settings, setAuditProgress, {
+            reuseUrls: reusableLinkUrls(quickFrom),
+          }),
+        )
+        : await runPageAudit(url, settings, setAuditProgress);
       const nextHistory = [
         report,
         ...history.filter((item) => item.analyzedAt !== report.analyzedAt),
@@ -152,6 +166,15 @@ export function App() {
   function reauditCurrentReport() {
     if (currentReport && !isAuditing) {
       void handleAudit(currentReport.finalUrl, { stayOnReport: true });
+    }
+  }
+
+  function recheckLinkErrors() {
+    if (currentReport && !isAuditing) {
+      void handleAudit(currentReport.finalUrl, {
+        quickFrom: currentReport,
+        stayOnReport: true,
+      });
     }
   }
 
@@ -265,6 +288,7 @@ export function App() {
               isReauditing={isAuditing}
               key={reportNavigationId}
               onNavigate={navigate}
+              onQuickRecheck={recheckLinkErrors}
               onReaudit={reauditCurrentReport}
               previousReport={previousReport}
               reauditError={auditError}

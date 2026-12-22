@@ -166,6 +166,30 @@ describe('App', () => {
     expect(screen.getByText('Nenhum link com erro')).toBeInTheDocument();
   });
 
+  it('reverifica só os links com erro pelo relatório', async () => {
+    window.localStorage.setItem(
+      'rastreiaweb:audit-history',
+      JSON.stringify([report]),
+    );
+    const quickReport = {
+      ...report,
+      analyzedAt: '2026-11-09T14:00:00.000Z',
+      issues: [],
+      links: [{ ...report.links[0], state: 'ok', statusCode: 200 }],
+      summary: { ...report.summary, brokenLinks: 0, totalIssues: 0 },
+    };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(quickReport), { status: 200 }));
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir relatório mais recente' }));
+    fireEvent.click(screen.getByRole('button', { name: /Reverificar erros/ }));
+
+    expect(await screen.findByText(/Reverificação rápida dos links/)).toBeInTheDocument();
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.options).toMatchObject({ quick: true, reuseUrls: [] });
+    expect(screen.getByText('✓ 1 corrigido(s)')).toBeInTheDocument();
+  });
+
   it('detalha imagens sem alt no dashboard e abre o relatório filtrado', () => {
     window.localStorage.setItem(
       'rastreiaweb:audit-history',

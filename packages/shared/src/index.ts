@@ -15,7 +15,7 @@ export type AuditLinkState =
   | 'unavailable'
   | 'unreachable';
 
-export type AuditLinkCheckReason = 'invalid_url' | 'limit' | 'unsupported_protocol';
+export type AuditLinkCheckReason = 'invalid_url' | 'limit' | 'reused' | 'unsupported_protocol';
 
 export interface AuditLinkResult {
   checkReason?: AuditLinkCheckReason;

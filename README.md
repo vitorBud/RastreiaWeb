@@ -206,6 +206,7 @@ se fosse uma captura real do produto.
 - Formulário para nova auditoria.
 - Botão "Reanalisar página" no relatório: verifica de novo a mesma URL sem colar o endereço, mantendo a aba e os filtros abertos.
 - Comparação com a análise anterior da mesma página: links corrigidos, novos e que persistem.
+- Botão "Reverificar erros": relê o HTML e faz requisições só para os links que tinham erro e para os links novos (como um href corrigido). Destinos que já funcionavam são reaproveitados, e responsividade e recursos vêm da última análise completa.
 - Relatório separado em Links, Responsividade, Acessibilidade e Recursos.
 - Resultado responsivo por viewport, com excesso em pixels e elemento responsável.
 - Inventário dos links do conteúdo principal em ordem de aparição, com busca, filtro por resultado, ordenação, status HTTP, destino final e evidência HTML.

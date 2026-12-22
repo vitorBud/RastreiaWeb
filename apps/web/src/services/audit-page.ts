@@ -24,6 +24,7 @@ function isAuditLinkResult(value: unknown): boolean {
   const validCheckReason = state === 'not_checked'
     ? value.checkReason === 'invalid_url' ||
       value.checkReason === 'limit' ||
+      value.checkReason === 'reused' ||
       value.checkReason === 'unsupported_protocol'
     : value.checkReason === undefined;
 
@@ -239,6 +240,8 @@ export async function runPageAudit(
   url: string,
   settings: AuditSettings,
   onProgress?: (progress: AuditProgress) => void,
+  /** Reverificação rápida: destinos já aprovados que não precisam de requisição. */
+  quickRecheck?: { reuseUrls: string[] },
 ): Promise<AuditReport> {
   let response: Response;
 
@@ -254,6 +257,7 @@ export async function runPageAudit(
           // Sem maxLinks, a API verifica todos os links da página.
           ...(settings.checkAllLinks ? {} : { maxLinks: settings.maxLinks }),
           maxResources: settings.maxResources,
+          ...(quickRecheck ? { quick: true, reuseUrls: quickRecheck.reuseUrls } : {}),
         },
         url,
       }),
