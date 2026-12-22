@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RastreiaWeb — auditoria de links, imagens e responsividade</title>
+  <meta name="description" content="Ferramenta open source que encontra links quebrados, links sem destino, imagens sem alt e quebras de responsividade em uma página web.">
+  <meta property="og:title" content="RastreiaWeb">
+  <meta property="og:description" content="Encontre links quebrados, links sem destino, imagens sem alt e quebras de responsividade, com evidência do próprio HTML.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9a7ff' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #1c2530;
+      --bg-deep: #151c25;
+      --surface: #25303c;
+      --surface-2: #2c3846;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f0f3f7;
+      --muted: #c3cad3;
+      --quiet: #98a2ae;
+      --accent: #b9a7ff;
+      --accent-strong: #8b6ee8;
+      --success: #80ddb2;
+      --info: #8fb7ff;
+      --warning: #ffb47d;
+      --danger: #ff7083;
+      --yellow: #e8c45c;
+      --radius: 1rem;
+      --max: 72rem;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(60rem 30rem at 85% -10%, rgba(139, 110, 232, 0.28), transparent 70%),
+        radial-gradient(40rem 24rem at -10% 30%, rgba(143, 183, 255, 0.12), transparent 70%),
+        var(--bg);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); }
+    a:focus-visible, button:focus-visible {
+      outline: 3px solid rgba(185, 167, 255, 0.75);
+      outline-offset: 3px;
+      border-radius: 0.4rem;
+    }
+
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: -3rem;
+      padding: 0.6rem 1rem;
+      border-radius: 0.6rem;
+      color: #171427;
+      background: var(--accent);
+      font-weight: 700;
+      z-index: 20;
+    }
+    .skip-link:focus { top: 1rem; }
+
+    .wrap { width: min(100% - 2.5rem, var(--max)); margin-inline: auto; }
+
+    /* Navegação */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--border);
+      background: rgba(28, 37, 48, 0.82);
+      backdrop-filter: blur(12px);
+    }
+    .site-header .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 4rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: var(--text);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-decoration: none;
+    }
+    .brand svg { width: 1.6rem; height: 1.6rem; color: var(--accent); }
+    .brand span span { color: var(--accent); }
+    .site-nav { display: flex; align-items: center; gap: 1.4rem; }
+    .site-nav a { color: var(--muted); font-size: 0.9rem; text-decoration: none; }
+    .site-nav a:hover { color: var(--text); }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.15rem;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      color: var(--text);
+      background: rgba(37, 48, 60, 0.8);
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 160ms ease, filter 160ms ease;
+    }
+    .button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .button.primary {
+      border: 0;
+      color: #171427;
+      background: linear-gradient(135deg, #d8d0ff, var(--accent-strong));
+    }
+    .button svg { width: 1.1rem; height: 1.1rem; }
+    .site-nav .button { padding: 0.5rem 0.9rem; font-size: 0.85rem; color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 5rem 0 3.5rem; }
+    .hero .wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      align-items: center;
+      gap: 3rem;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.3rem 0.7rem;
+      border: 1px solid rgba(185, 167, 255, 0.35);
+      border-radius: 99px;
+      color: var(--accent);
+      background: rgba(185, 167, 255, 0.08);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .hero h1 {
+      margin: 1rem 0;
+      font-size: clamp(2.3rem, 5vw, 3.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.045em;
+    }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p.lead { max-width: 34rem; margin: 0 0 1.8rem; color: var(--muted); font-size: 1.1rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .hero-note { margin-top: 1.2rem; color: var(--quiet); font-size: 0.85rem; }
+
+    /* Ilustração da interface */
+    .mock {
+      position: relative;
+      padding: 1.1rem;
+      border: 1px solid var(--border);
+      border-radius: 1.2rem;
+      background: linear-gradient(145deg, rgba(68, 80, 95, 0.95), rgba(28, 38, 49, 0.97));
+      box-shadow: 0 2rem 4rem rgba(10, 14, 20, 0.45), inset 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .mock-caption {
+      margin: 0.8rem 0 0;
+      color: var(--quiet);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    .mock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .mock-top strong { display: block; font-size: 0.95rem; }
+    .mock-top small { color: var(--quiet); font-size: 0.72rem; }
+    .mock-btn {
+      flex: 0 0 auto;
+      padding: 0.4rem 0.7rem;
+      border-radius: 0.55rem;
+      color: #171427;
+      background: linear-gradient(135deg, #d8d0ff, var(--accent-strong));
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .mock-compare {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.9rem 0;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .mock-compare span { padding: 0.2rem 0.55rem; border-radius: 99px; }
+    .mock-compare .fixed { color: #a7ebcc; background: rgba(87, 201, 148, 0.14); }
+    .mock-compare .new { color: #ffc3a1; background: rgba(255, 135, 72, 0.14); }
+    .mock-compare .same { color: var(--muted); background: rgba(255, 255, 255, 0.07); }
+    .mock-row {
+      display: grid;
+      grid-template-columns: 3.2rem minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: center;
+      margin-top: 0.5rem;
+      padding: 0.65rem;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-left: 3px solid var(--tone);
+      border-radius: 0.7rem;
+      background: rgba(28, 38, 49, 0.95);
+    }
+    .mock-row b {
+      display: grid;
+      min-height: 2.2rem;
+      place-items: center;
+      border-radius: 0.5rem;
+      color: var(--tone);
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 0.78rem;
+    }
+    .mock-row strong { display: block; font-size: 0.8rem; }
+    .mock-row code { color: var(--quiet); font-size: 0.66rem; overflow-wrap: anywhere; }
+    .tone-broken { --tone: #ff985f; }
+    .tone-down { --tone: #ff657c; }
+    .tone-empty { --tone: var(--yellow); }
+    .tone-ok { --tone: var(--success); }
+    .mock-row.tone-ok strong { text-decoration: line-through; text-decoration-color: rgba(128, 221, 178, 0.6); }
+
+    /* Seções */
+    section { padding: 4rem 0; }
+    .section-head { max-width: 42rem; margin-bottom: 2.2rem; }
+    .section-head span { color: var(--accent); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .section-head h2 { margin: 0.5rem 0; font-size: clamp(1.7rem, 3.2vw, 2.4rem); line-height: 1.15; letter-spacing: -0.035em; }
+    .section-head p { margin: 0; color: var(--muted); }
+
+    .grid { display: grid; gap: 1rem; }
+    .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .card {
+      padding: 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(60, 72, 87, 0.75), rgba(30, 40, 51, 0.9));
+    }
+    .card h3 { margin: 0.9rem 0 0.4rem; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .card ul { margin: 0.6rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.9rem; }
+    .card li + li { margin-top: 0.3rem; }
+    .card code { color: var(--text); font-size: 0.85em; }
+    .icon-badge {
+      display: grid;
+      width: 2.6rem;
+      height: 2.6rem;
+      place-items: center;
+      border-radius: 0.75rem;
+      color: var(--tone, var(--accent));
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .icon-badge svg { width: 1.3rem; height: 1.3rem; }
+
+    /* Fluxo */
+    .steps { counter-reset: step; }
+    .step { position: relative; padding-top: 3.4rem; }
+    .step::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      top: 1.3rem;
+      left: 1.4rem;
+      display: grid;
+      width: 1.8rem;
+      height: 1.8rem;
+      place-items: center;
+      border-radius: 99px;
+      color: #171427;
+      background: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    /* Segurança */
+    .security {
+      border-block: 1px solid var(--border);
+      background: linear-gradient(145deg, rgba(111, 86, 169, 0.22), rgba(21, 28, 37, 0.6) 65%);
+    }
+    .check-list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+    .check-list li {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.7rem;
+      color: var(--muted);
+    }
+    .check-list li::before { content: "✓"; color: var(--success); font-weight: 900; }
+    .check-list strong { color: var(--text); }
+
+    /* Como rodar */
+    .terminal {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-deep);
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--quiet);
+      font-size: 0.78rem;
+    }
+    .copy {
+      padding: 0.3rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 0.45rem;
+      color: var(--muted);
+      background: transparent;
+      font: inherit;
+      cursor: pointer;
+    }
+    .copy:hover { color: var(--text); }
+    .terminal pre {
+      margin: 0;
+      padding: 1rem 1.1rem;
+      overflow-x: auto;
+      color: #e6e1ff;
+      font-size: 0.88rem;
+      line-height: 1.75;
+    }
+    .terminal pre .c { color: var(--quiet); }
+    .prereq { margin: 0 0 1rem; color: var(--muted); font-size: 0.92rem; }
+    .prereq code { color: var(--text); }
+
+    /* Limitações e roadmap */
+    .limits li { color: var(--muted); }
+    .roadmap { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+    .roadmap li {
+      display: grid;
+      grid-template-columns: 4.2rem 1fr;
+      gap: 0.8rem;
+      align-items: start;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.8rem;
+      background: rgba(37, 48, 60, 0.6);
+    }
+    .roadmap b {
+      padding: 0.15rem 0.5rem;
+      border-radius: 99px;
+      color: #171427;
+      background: var(--quiet);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    .roadmap .done b { background: var(--success); }
+    .roadmap .next b { background: var(--accent); }
+    .roadmap span { color: var(--muted); font-size: 0.92rem; }
+
+    .cta {
+      padding: 2.4rem;
+      border: 1px solid rgba(185, 167, 255, 0.3);
+      border-radius: 1.3rem;
+      background: radial-gradient(circle at 85% 30%, rgba(169, 137, 255, 0.28), transparent 22rem), var(--surface);
+      text-align: center;
+    }
+    .cta h2 { margin: 0 0 0.5rem; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -0.03em; }
+    .cta p { max-width: 36rem; margin: 0 auto 1.4rem; color: var(--muted); }
+    .cta .hero-actions { justify-content: center; }
+
+    footer {
+      padding: 2.2rem 0 3rem;
+      border-top: 1px solid var(--border);
+      color: var(--quiet);
+      font-size: 0.85rem;
+    }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+
+    @media (max-width: 960px) {
+      .hero .wrap { grid-template-columns: 1fr; }
+      .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid.cols-3 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .site-nav a:not(.button) { display: none; }
+      .hero { padding-top: 3rem; }
+      .grid.cols-4, .grid.cols-2 { grid-template-columns: 1fr; }
+      section { padding: 3rem 0; }
+      .cta { padding: 1.6rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="#" aria-label="RastreiaWeb, início">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Rastreia<span>Web</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Seções">
+        <a href="#recursos">Recursos</a>
+        <a href="#fluxo">Como funciona</a>
+        <a href="#seguranca">Segurança</a>
+        <a href="#rodar">Como rodar</a>
+        <a class="button" href="https://github.com/vitorBud/RastreiaWeb">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <span class="eyebrow">Open source · v0.2</span>
+          <h1>Encontre os <em>links quebrados</em> da sua página antes dos seus visitantes.</h1>
+          <p class="lead">
+            O RastreiaWeb audita uma página pública e mostra links quebrados, links que não levam a lugar
+            nenhum, imagens sem <code>alt</code> e quebras de responsividade, sempre com a evidência
+            do próprio HTML e uma sugestão de correção.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#rodar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m8 9-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></svg>
+              Como rodar
+            </a>
+            <a class="button" href="https://github.com/vitorBud/RastreiaWeb">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+              Ver código no GitHub
+            </a>
+          </div>
+          <p class="hero-note">Roda na sua máquina, com React, Node.js e Playwright. As únicas requisições externas são para a página auditada e para os links e recursos dela.</p>
+        </div>
+
+        <figure style="margin:0">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top">
+              <div>
+                <strong>Edital do programa</strong>
+                <small>https://exemplo.gov.br/edital · analisado há 2 min</small>
+              </div>
+              <span class="mock-btn">⟳ Reanalisar</span>
+            </div>
+            <div class="mock-compare">
+              <span class="fixed">✓ 3 corrigidos</span>
+              <span class="new">1 novo</span>
+              <span class="same">2 persistem</span>
+            </div>
+            <div class="mock-row tone-broken"><b>404</b><div><strong>Anexo II — resultado final</strong><code>/arquivos/anexo-ii.pdf</code></div></div>
+            <div class="mock-row tone-down"><b>500</b><div><strong>Portal de transparência</strong><code>https://transparencia.exemplo.gov.br/</code></div></div>
+            <div class="mock-row tone-empty"><b>#</b><div><strong>Saiba mais</strong><code>href="#"</code></div></div>
+            <div class="mock-row tone-ok"><b>✓</b><div><strong>Cronograma 2026</strong><code>corrigido desde a última análise</code></div></div>
+          </div>
+          <figcaption class="mock-caption">Ilustração da tela "Links com erro" com dados fictícios. Não é uma captura real.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <section id="recursos" aria-labelledby="recursos-titulo">
+      <div class="wrap">
+        <div class="section-head">
+          <span>O que ele verifica</span>
+          <h2 id="recursos-titulo">Problemas reais, com a evidência do HTML</h2>
+          <p>Cada ocorrência mostra onde está o problema, o trecho HTML responsável e como corrigir ou confirmar.</p>
+        </div>
+        <div class="grid cols-4">
+          <article class="card">
+            <div class="icon-badge" style="--tone:#ff985f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1"/><path d="M4 4l16 16"/></svg></div>
+            <h3>Links quebrados</h3>
+            <p>Verifica todos os destinos do conteúdo principal e agrupa por tipo:</p>
+            <ul>
+              <li>404 e 410 confirmados com <code>GET</code></li>
+              <li>Erros de servidor e timeouts</li>
+              <li>401, 403 e 429 como inconclusivos</li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="icon-badge" style="--tone:var(--yellow)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg></div>
+            <h3>Links que não levam a nada</h3>
+            <p>Elementos que parecem clicáveis, mas não têm destino:</p>
+            <ul>
+              <li><code>href="#"</code> e <code>href=""</code></li>
+              <li><code>javascript:void(0)</code></li>
+              <li>Âncoras para um <code>id</code> inexistente</li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="icon-badge" style="--tone:var(--success)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5L5 20"/></svg></div>
+            <h3>Imagens sem <code>alt</code></h3>
+            <p>Cada <code>&lt;img&gt;</code> sem o atributo aparece com a URL do arquivo, o domínio, a página e o HTML. Um <code>alt=""</code> decorativo não é tratado como erro.</p>
+          </article>
+          <article class="card">
+            <div class="icon-badge" style="--tone:var(--info)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="1.5"/><rect x="17" y="8" width="5" height="12" rx="1"/><path d="M6 18h5"/></svg></div>
+            <h3>Responsividade</h3>
+            <p>Mede a página em 1440, 768 e 390 px de largura e aponta a rolagem horizontal, o excesso em pixels e o elemento responsável.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="fluxo" aria-labelledby="fluxo-titulo">
+      <div class="wrap">
+        <div class="section-head">
+          <span>Como funciona</span>
+          <h2 id="fluxo-titulo">Feito para o ciclo de corrigir e verificar de novo</h2>
+          <p>Você não precisa colar a URL a cada correção. O relatório compara cada análise com a anterior da mesma página.</p>
+        </div>
+        <div class="grid cols-3 steps">
+          <article class="card step">
+            <h3>Analise a página</h3>
+            <p>Informe a URL de uma página pública. A aba "Links com erro" agrupa os problemas do mais grave ao inconclusivo, com o texto do link, as posições e quantas vezes ele aparece.</p>
+          </article>
+          <article class="card step">
+            <h3>Corrija no seu site</h3>
+            <p>Use os botões "Abrir" e "Copiar URL" e o HTML de cada ocorrência para achar o link no seu CMS ou código. A barra do relatório fica fixa enquanto você rola.</p>
+          </article>
+          <article class="card step">
+            <h3>Reverifique em um clique</h3>
+            <p>"Reverificar erros" relê o HTML e testa só os links com erro e os novos. "Reanalisar página" refaz tudo. Os links corrigidos aparecem riscados em verde.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="seguranca" class="security" aria-labelledby="seguranca-titulo">
+      <div class="wrap grid cols-2" style="align-items:center; gap:2.5rem">
+        <div class="section-head" style="margin:0">
+          <span>Segurança</span>
+          <h2 id="seguranca-titulo">Audita sem virar um robô agressivo</h2>
+          <p>
+            O servidor acessa URLs informadas pelo usuário, por isso a proteção contra SSRF existe
+            desde a primeira versão. Use o RastreiaWeb apenas em páginas públicas que você está autorizado a testar.
+          </p>
+        </div>
+        <ul class="check-list">
+          <li><span><strong>Bloqueia redes internas:</strong> endereços locais, privados e reservados são recusados, inclusive após cada redirecionamento.</span></li>
+          <li><span><strong>Fixa o IP aprovado:</strong> a conexão usa o IP público validado, reduzindo o risco de DNS rebinding.</span></li>
+          <li><span><strong>Sem crawler:</strong> analisa uma única página e no máximo 1000 destinos, com 8 requisições simultâneas.</span></li>
+          <li><span><strong>HTML isolado:</strong> os scripts da página e a rede do navegador ficam bloqueados durante a leitura.</span></li>
+          <li><span><strong>Limites de tempo e tamanho:</strong> timeouts por requisição e limite de bytes por resposta.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="rodar" aria-labelledby="rodar-titulo">
+      <div class="wrap grid cols-2" style="gap:2.5rem; align-items:start">
+        <div>
+          <div class="section-head">
+            <span>Como rodar</span>
+            <h2 id="rodar-titulo">Instale na sua máquina em poucos minutos</h2>
+            <p>O RastreiaWeb roda localmente: a interface fica em <code>localhost:5173</code> e a API em <code>localhost:3333</code>.</p>
+          </div>
+          <p class="prereq">Pré-requisitos: <code>Node.js 22+</code>, <code>npm 11+</code> e <code>git</code>.</p>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span>Terminal</span>
+            <button class="copy" type="button" data-copy="install">Copiar</button>
+          </div>
+<pre id="install"><span class="c"># 1. Baixe o código</span>
+git clone https://github.com/vitorBud/RastreiaWeb.git
+cd RastreiaWeb
+
+<span class="c"># 2. Instale as dependências e o Chromium do Playwright</span>
+npm install
+npm exec playwright install chromium
+
+<span class="c"># 3. Inicie a interface e a API</span>
+npm run dev</pre>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="limites-titulo">
+      <div class="wrap grid cols-2" style="gap:2rem; align-items:start">
+        <article class="card limits">
+          <h2 id="limites-titulo" style="margin:0 0 0.6rem; font-size:1.3rem">Limitações conhecidas</h2>
+          <ul>
+            <li>Analisa uma página por vez; não existe crawler de várias páginas.</li>
+            <li>Lê o HTML estático: links inseridos por JavaScript não aparecem.</li>
+            <li>Links <code>href="#"</code> podem funcionar por script e pedem confirmação manual.</li>
+            <li>A responsividade mede três larguras fixas.</li>
+            <li>A acessibilidade automática cobre apenas imagens sem <code>alt</code>; testes automáticos não garantem acessibilidade completa.</li>
+            <li>Alguns sites bloqueiam requisições automatizadas e geram resultados inconclusivos.</li>
+          </ul>
+        </article>
+        <div>
+          <h2 style="margin:0 0 1rem; font-size:1.3rem">Roadmap</h2>
+          <ol class="roadmap">
+            <li class="done"><b>v0.1</b><span>Fundação, validação segura de URL e primeiro diagnóstico.</span></li>
+            <li class="done"><b>v0.2</b><span>Responsividade por viewport, links com erro, reanálise e comparação.</span></li>
+            <li class="next"><b>v0.3</b><span>Validação visual final, capturas reais e testes manuais autorizados.</span></li>
+            <li><b>v1.0</b><span>Deploy, publicação e validação em produção.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="cta">
+          <h2>Quer contribuir ou acompanhar o projeto?</h2>
+          <p>O RastreiaWeb é desenvolvido em público, como projeto de aprendizado. Sugestões e issues são bem-vindas.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="https://github.com/vitorBud/RastreiaWeb">Abrir no GitHub</a>
+            <a class="button" href="https://github.com/vitorBud/RastreiaWeb/issues">Sugerir melhoria</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>RastreiaWeb · por Vitor Gomes</span>
+      <span>Testes automáticos não substituem a avaliação manual de acessibilidade.</span>
+    </div>
+  </footer>
+
+  <script>
+    // Botão "Copiar" do bloco de instalação (sem dependências externas).
+    document.querySelectorAll('[data-copy]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const source = document.getElementById(button.dataset.copy);
+        const commands = source.innerText
+          .split('\n')
+          .filter((line) => line.trim() && !line.trim().startsWith('#'))
+          .join('\n');
+
+        try {
+          await navigator.clipboard.writeText(commands);
+          button.textContent = 'Copiado!';
+        } catch {
+          button.textContent = 'Selecione e copie';
+        }
+
+        setTimeout(() => { button.textContent = 'Copiar'; }, 1800);
+      });
+    });
+  </script>
+</body>
+</html>

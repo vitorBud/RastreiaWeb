@@ -168,8 +168,8 @@ npm run check
 O comando compila os pacotes internos, executa lint, verificação de tipos, testes
 automatizados e os builds de produção da API e da interface.
 
-Na validação atual, a suíte possui 96 testes aprovados: 52 na API, 36 na
-interface e 8 no motor de auditoria.
+Na validação atual, a suíte possui 113 testes aprovados: 55 na API, 46 na
+interface e 12 no motor de auditoria.
 
 ## Estrutura do repositório
 
@@ -230,5 +230,8 @@ se fosse uma captura real do produto.
 - Histórico sincronizado e comparação entre auditorias.
 - Exportação de relatórios em PDF.
 - Integração com Lighthouse e pipelines de CI/CD.
+
+Página de apresentação do projeto: [vitorbud.github.io/RastreiaWeb](https://vitorbud.github.io/RastreiaWeb/)
+(arquivo-fonte em [`docs/index.html`](./docs/index.html)).
 
 Consulte [AGENTS.md](./AGENTS.md) para conhecer as regras de colaboração e os objetivos completos do projeto.
